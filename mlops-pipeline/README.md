@@ -335,6 +335,24 @@ flowchart LR
   Delete[21_del_compute] --> Compute
 ```
 
+## Monitoring
+
+Azure Monitor metrics were inspected after sample inference requests.
+
+The monitoring notes include:
+
+- Endpoint request latency
+- Requests split by HTTP status code class
+- Deployment CPU and memory utilization
+- Screenshots, observations, and measurement limitations
+
+See [Online Endpoint Monitoring](docs/monitoring.md)
+for the recorded results.
+
+This exercise verifies basic metric inspection.
+It does not establish production capacity or complete
+operational monitoring.
+
 ## Cleanup
 
 Delete the online endpoint when you finish the test.
