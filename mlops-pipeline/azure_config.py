@@ -68,3 +68,6 @@ def job_display_name() -> str:
 
 def training_code_path() -> str:
     return str(Path(__file__).resolve().parent / "src")
+
+def endpoint_name() -> str:
+    return require_env("AZURE_ENDPOINT_NAME")

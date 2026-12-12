@@ -1,38 +1,53 @@
+import os
+from azure.core.exceptions import ResourceNotFoundError
+
 from azure.ai.ml.entities import (
     ManagedOnlineEndpoint,
     ManagedOnlineDeployment,
 )
 
-from azure_config import create_ml_client
-
+from azure_config import create_ml_client, endpoint_name
 
 # Connect to the existing Azure ML workspace.
 ml_client = create_ml_client()
 
-# latest is the most recently registered version of this model.
+# Pin the model version for reproducible deployments.
 registered_model = ml_client.models.get(
     name="iris-random-forest",
-    label="latest",
+    version="4",
 )
 
 print(f"Model ID: {registered_model.id}")
 print(f"Model name: {registered_model.name}")
 print(f"Model version: {registered_model.version}")
 
-# Set a distinctive endpoint name.
-endpoint_name ="iris-thomas-20261024"
+# Load the endpoint name from the environment.
+endpoint_name_value = endpoint_name()
+# Prevent overwriting an existing endpoint.
+try:
+    ml_client.online_endpoints.get(
+        name=endpoint_name_value
+    )
+except ResourceNotFoundError:
+    print("Endpoint name is available.")
+else:
+    raise RuntimeError("Endpoint already exists. Deployment aborted.")
 
-# Define the endpoint. This does not create it in Azure yet.
 endpoint = ManagedOnlineEndpoint(
-    name=endpoint_name,
+    name=endpoint_name_value,
     description="Online inference endpoint for the Iris classifier.",
-    auth_mode="key"
+    auth_mode="key",
+    tags={
+        "managed_by": "github-actions",
+        "run_id": os.environ["GITHUB_RUN_ID"],
+        "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+    },
 )
 
 # Define the deployment. This does not create Azure resources yet.
 deployment = ManagedOnlineDeployment(
     name="blue",
-    endpoint_name=endpoint_name,
+    endpoint_name=endpoint_name_value,
     model=registered_model.id,
     # Dsv6, Dsv7, and DSv4 are not online-endpoint SKUs. DSv2 is end of life.
     # D4as_v4 is supported and needs 8 DASv4 cores. This subscription's limit is 10.

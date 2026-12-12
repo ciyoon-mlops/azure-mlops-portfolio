@@ -1,13 +1,13 @@
 import json
 import tempfile
 
-from azure_config import create_ml_client
+from azure_config import create_ml_client, endpoint_name
 
 
 # Connect to the existing Azure ML workspace.
 ml_client = create_ml_client()
 
-endpoint_name = "iris-thomas-20261024"
+endpoint_name_value = endpoint_name()
 
 # One Iris flower: sepal length, sepal width, petal length, petal width.
 payload = {
@@ -22,10 +22,10 @@ with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as request_f
     request_path = request_file.name
 
 response = ml_client.online_endpoints.invoke(
-    endpoint_name=endpoint_name,
+    endpoint_name=endpoint_name_value,
     deployment_name="blue",
     request_file=request_path,
 )
 
-print(f"Endpoint name: {endpoint_name}")
+print(f"Endpoint name: {endpoint_name_value}")
 print(f"Response: {response}")
