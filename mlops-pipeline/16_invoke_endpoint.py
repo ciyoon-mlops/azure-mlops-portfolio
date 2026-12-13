@@ -29,3 +29,17 @@ response = ml_client.online_endpoints.invoke(
 
 print(f"Endpoint name: {endpoint_name_value}")
 print(f"Response: {response}")
+
+# Validate the prediction result.
+prediction = json.loads(response)
+
+expected_prediction = [0]
+
+if prediction != expected_prediction:
+    raise RuntimeError(
+        f"Prediction mismatch. "
+        f"Expected: {expected_prediction}, "
+        f"Actual: {prediction}"
+    )
+
+print("Inference smoke test passed.")

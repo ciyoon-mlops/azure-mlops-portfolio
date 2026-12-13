@@ -23,6 +23,16 @@ print(f"Model version: {registered_model.version}")
 
 # Load the endpoint name from the environment.
 endpoint_name_value = endpoint_name()
+
+# Verify the endpoint name before creation.
+run_id = os.environ["GITHUB_RUN_ID"]
+run_attempt = os.environ["GITHUB_RUN_ATTEMPT"]
+
+expected_name = f"iris-ci-{run_id}-{run_attempt}"
+
+if endpoint_name_value != expected_name:
+    raise RuntimeError("Endpoint name mismatch. Deployment aborted.")
+
 # Prevent overwriting an existing endpoint.
 try:
     ml_client.online_endpoints.get(
@@ -39,8 +49,8 @@ endpoint = ManagedOnlineEndpoint(
     auth_mode="key",
     tags={
         "managed_by": "github-actions",
-        "run_id": os.environ["GITHUB_RUN_ID"],
-        "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+        "run_id": run_id,
+        "run_attempt": run_attempt,
     },
 )
 
@@ -55,6 +65,10 @@ deployment = ManagedOnlineDeployment(
     instance_count=1,
 )
 
+# Signal that endpoint creation is about to start.
+if "GITHUB_OUTPUT" in os.environ:
+    with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+        print("creation_started=true", file=output)
 
 # Create the endpoint in Azure and wait for completion.
 created_endpoint = ml_client.online_endpoints.begin_create_or_update(

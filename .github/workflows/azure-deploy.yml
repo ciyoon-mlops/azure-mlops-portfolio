@@ -1,0 +1,59 @@
+name: Azure ML Deploy and Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    defaults:
+      run:
+        working-directory: mlops-pipeline
+
+    env:
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_WORKSPACE_NAME: ${{ vars.AZURE_WORKSPACE_NAME }}
+      AZURE_ENDPOINT_NAME: iris-ci-${{ github.run_id }}-${{ github.run_attempt }}
+
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Log in to Azure with OIDC
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy Azure ML endpoint
+        id: deploy
+        timeout-minutes: 30
+        run: python 15_deploy_endpoint.py
+
+      - name: Run inference smoke test
+        timeout-minutes: 5
+        run: python 16_invoke_endpoint.py
+
+      - name: Delete endpoint and verify cleanup
+        if: ${{ always() && steps.deploy.outputs.creation_started == 'true' }}
+        timeout-minutes: 15
+        run: python 23_del_deploy.py
