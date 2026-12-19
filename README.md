@@ -56,6 +56,13 @@ Current hands-on progress:
 - Deployed the latest `iris-random-forest` model to a managed online endpoint (`blue` deployment, `Standard_D4as_v4`)
 - Invoked the endpoint with one Iris sample
 - Deleted the online endpoint after testing
+- Implemented Python CI using GitHub Actions
+- Configured secretless Azure authentication using OIDC
+- Pinned the registered model to version 4 for reproducible deployments
+- Implemented a manually triggered Azure ML deployment workflow
+- Successfully automated endpoint deployment, inference smoke testing, and resource cleanup
+- Verified the expected inference response `[0]`
+- Verified that no online endpoints remained after cleanup
 
 See [`mlops-pipeline/README.md`](mlops-pipeline/README.md) for setup, configuration, and usage.
 

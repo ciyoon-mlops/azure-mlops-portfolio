@@ -116,8 +116,27 @@ Set a different value when the example does not fit your workspace.
 `14_register_model.py` reads `AZURE_EXPERIMENT_NAME` when you omit `--train-job-name`.
 `15_deploy_endpoint.py`, `16_invoke_endpoint.py`, and `23_del_deploy.py` read the three workspace variables.
 Those three scripts do not read compute variables or job variables.
-The endpoint name, the deployment name, and the VM size are set in those Python files.
 `11_submit_jobs.py` is the only script that reads `AZURE_JOB_DISPLAY_NAME`.
+
+### GitHub Actions configuration
+
+Repository secrets:
+
+- `AZURE_CLIENT_ID`
+- `AZURE_TENANT_ID`
+
+Repository variables:
+
+- `AZURE_SUBSCRIPTION_ID`
+- `AZURE_RESOURCE_GROUP`
+- `AZURE_WORKSPACE_NAME`
+
+The endpoint name is generated dynamically:
+
+`iris-ci-${{ github.run_id }}-${{ github.run_attempt }}`
+
+The deployment workflow passes the generated name
+to the Python scripts through `AZURE_ENDPOINT_NAME`.
 
 ## Usage
 
@@ -249,52 +268,54 @@ The model name is `iris-random-forest`.
 The script prints the model name and the model version.
 The same model name creates a new version.
 
-### 5. Deploy the model
+### 5. Automated deployment with GitHub Actions
 
-Run this script after the model is registered.
+The Azure ML deployment workflow is manually triggered
+using `workflow_dispatch`.
 
-```bash
-python 15_deploy_endpoint.py
-```
+The workflow uses:
 
-The script gets the `latest` version of `iris-random-forest`.
-The endpoint name is `iris-thomas-20261024`.
-The authentication mode is `key`.
-The deployment name is `blue`.
-The VM size is `Standard_D4as_v4`.
-The instance count is 1.
-`Dsv6`, `Dsv7`, and `DSv4` are not online-endpoint SKUs.
-`DSv2` is end of life.
-`Standard_D4as_v4` is a supported online-endpoint SKU.
-This size needs 8 DASv4 cores.
-The script creates the endpoint.
-The script creates the deployment.
-Azure provisions a VM and prepares the model environment.
-This step takes several minutes.
-The script routes 100% of endpoint traffic to `blue`.
-The script prints the endpoint name, the deployment name, and the provisioning state.
-The training compute cluster is not used for this deployment.
+- GitHub Actions OIDC authentication
+- A workspace-scoped AzureML Data Scientist role
+- Registered model `iris-random-forest`, version `4`
+- A unique endpoint name for each workflow run
+- Deployment name `blue`
+- One `Standard_D4as_v4` instance
 
-Use the same endpoint name in `15_deploy_endpoint.py`, `16_invoke_endpoint.py`, and `23_del_deploy.py`.
-Change that name in all three files together.
+Workflow: [azure-deploy.yml](../.github/workflows/azure-deploy.yml)
 
-### 6. Invoke the endpoint
+The workflow performs the following steps:
 
-Run this script after the deployment is ready.
+1. Install Python dependencies.
+2. Authenticate to Azure using OIDC.
+3. Create the online endpoint and deployment.
+4. Run an inference smoke test.
+5. Delete the endpoint and verify cleanup.
 
-```bash
-python 16_invoke_endpoint.py
-```
+### 6. Deployment verification
 
-The script sends one Iris sample to the `blue` deployment.
-The values are sepal length, sepal width, petal length, and petal width.
+The first workflow execution on December 19, 2026
+completed successfully.
+
+| Step | Duration |
+|------|----------|
+| Azure OIDC login | 10s |
+| Endpoint deployment | 20m 38s |
+| Inference smoke test | 4s |
+| Endpoint deletion and verification | 7m 20s |
+| Total workflow duration | 29m 28s |
+
+Inference result:
 
 ```text
-[5.1, 3.5, 1.4, 0.2]
+Response: [0]
+Inference smoke test passed.
 ```
 
-The script writes that request to a temporary JSON file.
-The script prints the response.
+The endpoint list was empty after cleanup.
+
+This workflow validates the deployment lifecycle
+of a previously registered model.
 
 ## Project layout
 
@@ -355,24 +376,34 @@ operational monitoring.
 
 ## Cleanup
 
-Delete the online endpoint when you finish the test.
-The endpoint is billed separately from the compute cluster.
+The GitHub Actions workflow automatically attempts
+to delete the endpoint after deployment and testing.
+
+The cleanup script verifies endpoint ownership
+using GitHub Actions run tags before deletion.
+
+Verify that no online endpoints remain:
 
 ```bash
-python 23_del_deploy.py
+az ml online-endpoint list \
+  -g MLOps-Training \
+  -w MLops-training \
+  -o json
 ```
 
-The script deletes the endpoint and its deployments.
+Expected result: `[]`
 
-Delete the compute cluster when you finish the work.
+If you created a training compute cluster,
+delete it after completing your experiments.
 
 ```bash
 python 21_del_compute.py
 ```
 
-The example minimum node count is 0.
-A minimum node count of 0 lets Azure ML scale the cluster to zero.
-Check Azure Cost Management after you delete the compute cluster.
+If automated cleanup fails, inspect Azure ML Studio
+and remove only the resources created by that run.
+
+Check Azure Cost Management for actual charges.
 
 ## Troubleshooting
 
